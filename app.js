@@ -125,7 +125,11 @@ function displayFiles() {
   $('browse').hidden = !!files.length;
   $('list').replaceChildren();
   files.forEach((entry, i) => {
-    if (!entry.edited) entry.offset = suggested(entry.file.name, i === 0);
+    // Only a bootloader suggestion depends on the detected target. Removing
+    // another file must never silently move an existing segment to address 0.
+    if (entry.offset === undefined || (!entry.edited && /bootloader[.]bin$/i.test(entry.file.name))) {
+      entry.offset = suggested(entry.file.name, i === 0);
+    }
     const row = document.createElement('div');
     row.className = 'file';
     const name = document.createElement('span');
@@ -169,7 +173,7 @@ function addFiles(selected) {
   files.push(...Array.from(selected, file => ({ file, edited: false })));
   clearProgress();
   displayFiles();
-  log('Added ' + selected.length + ' BIN file(s). Confirm the offsets from your build.');
+  log('Added ' + selected.length + (selected.length === 1 ? ' BIN file.' : ' BIN files.') + ' Check offsets against your build.');
 }
 $('add').onclick = $('browse').onclick = () => $('picker').click();
 $('picker').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
@@ -287,7 +291,7 @@ function confirmOperation(mode) {
   text('confirm-title', erase ? 'Erase all flash?' : 'Confirm firmware write');
   text('warn', erase ?
     'All firmware, partitions and user settings on ' + target + ' will be permanently erased.' :
-    'Check the offsets for ' + target + '. The following sectors will be erased and rewritten. Keep USB connected.');
+    'Check the offsets for ' + target + ' against your build. File names only suggest offsets. These entire sectors will be erased. Keep USB connected.');
   $('summary').replaceChildren();
   if (!erase) for (const entry of files) {
     const addr = address(entry);
@@ -402,7 +406,6 @@ $('send-line').onsubmit = async e => {
   const suffix = { LF:'\n', CRLF:'\r\n', CR:'\r', None:'' }[$('ending').value];
   try {
     await link.write(new TextEncoder().encode($('message').value + suffix));
-    text('message', '');
     $('message').value = '';
   } catch (err) { toast(errorText(err)); }
 };
