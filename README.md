@@ -92,7 +92,7 @@ Situs ini memakai **Settings → Pages → Deploy from a branch → gh-pages →
 
 Workflow [pages.yml](.github/workflows/pages.yml) menguji Rust, mengompilasi WASM, menjalankan tes Node dan Chromium, lalu mengunggah folder `dist/` sebagai artefak **valz-web-flasher**. Push ke `main` atau **Run workflow** pada branch `main` memublikasikan artefak yang lulus tes ke `gh-pages`. Pull request hanya menjalankan build dan tes.
 
-Job **publish** meminta build Pages dan membandingkan [versi situs](https://valzzsxs.github.io/VALZ-WebFlasher/version.txt) serta file WASM publik dengan hasil build. Workflow memakai izin bawaan GitHub Actions untuk menulis ke branch publikasi dan meminta build Pages. Tidak diperlukan token pribadi.
+Job **publish** memperbarui branch situs, memeriksa apakah pemicu build Pages diperlukan, lalu membandingkan [versi situs](https://valzzsxs.github.io/VALZ-WebFlasher/version.txt) serta file HTML, JavaScript dan WASM publik dengan hasil build. Workflow memakai izin bawaan GitHub Actions untuk menulis ke branch publikasi dan meminta build Pages. Tidak diperlukan token pribadi.
 
 ## Struktur
 

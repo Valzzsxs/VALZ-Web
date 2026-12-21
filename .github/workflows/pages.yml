@@ -101,15 +101,30 @@ jobs:
             git commit -m "Deploy VALZ Web Flasher from $GITHUB_SHA"
             git push origin HEAD:gh-pages
           fi
-          # A push made by GITHUB_TOKEN alone may not start the Pages build.
-          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
           url="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)"
           echo "[VALZ Web Flasher]($url)" >> "$GITHUB_STEP_SUMMARY"
           for attempt in {1..36}; do
+            # A branch push normally starts Pages. Request a build only when
+            # no build for this revision appeared after a full minute.
+            if [[ "$attempt" == 9 ]]; then
+              latest="$(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq .commit || true)"
+              if [[ "$latest" != "$(git rev-parse HEAD)" ]]; then
+                gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+              fi
+            fi
             revision="$(curl --max-time 10 -fsSL "${url%/}/version.txt?revision=$GITHUB_SHA&attempt=$attempt" || true)"
             if [[ "$revision" == "$GITHUB_SHA" ]]; then
-              curl -fsSL "${url%/}/flasher_bg.wasm?revision=$GITHUB_SHA" | cmp - flasher_bg.wasm
-              exit 0
+              matches=true
+              for asset in index.html app.js flasher.js flasher_bg.wasm; do
+                if ! curl --max-time 12 -fsSL "${url%/}/$asset?revision=$GITHUB_SHA&attempt=$attempt" | cmp - "$asset"; then
+                  matches=false
+                  break
+                fi
+              done
+              if [[ "$matches" == true ]]; then
+                echo "Public HTML, JS and WASM match $GITHUB_SHA."
+                exit 0
+              fi
             fi
             sleep 8
           done

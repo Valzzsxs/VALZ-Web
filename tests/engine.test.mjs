@@ -89,3 +89,19 @@ test('Web Serial read timeout keeps one pending reader, releases both locks', as
   await link.close();
   assert.equal(port.readable.locked || port.writable.locked, false);
 });
+test('C5 compensates for a 48 MHz crystal when ROM assumes 40 MHz', async () => {
+  const rom = new Rom(targets[4], md5), loader = new Flasher(rom);
+  rom.regs.set(0x60096110, 40 << 24);
+  rom.regs.set(0x60000014, 417);
+  await loader.connect(921600, false);
+  assert.equal(rom.requested, 768000);
+  assert.equal(rom.speed, 921600);
+});
+test('JEDEC replacement between connection and write aborts before FLASH_BEGIN', async () => {
+  const rom = new Rom(targets[4], md5), loader = new Flasher(rom);
+  await loader.connect(115200, false);
+  loader.add(0, new Uint8Array(800));
+  rom.jedec = 0x1640c8;
+  await assert.rejects(loader.flash(true), /Device changed/);
+  assert.ok(!rom.calls.includes(2));
+});
