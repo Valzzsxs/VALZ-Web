@@ -1,0 +1,74 @@
+name: Build and deploy VALZ Web Flasher
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup default 1.90.0
+      - name: Check and test Rust
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+          cargo test --locked
+      - uses: actions/cache@v5
+        id: bindgen
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-cli-0.2.104-${{ runner.os }}-${{ runner.arch }}
+      - name: Install matching wasm-bindgen
+        if: steps.bindgen.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version 0.2.104 --locked --bin wasm-bindgen
+      - name: Compile release site
+        run: bash scripts/build.sh
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Run WASM against simulated ROMs
+        run: |
+          node --check dist/app.js
+          node --test tests/*.test.mjs
+      - name: Exercise the browser with virtual Web Serial
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser"
+          source "$RUNNER_TEMP/browser/bin/activate"
+          python -m pip install playwright==1.55.0
+          CHROME_BIN="$(command -v google-chrome)" python tests/browser.py
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish static site
+        id: publish
+        uses: actions/deploy-pages@v4
