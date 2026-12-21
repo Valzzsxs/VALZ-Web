@@ -50,25 +50,68 @@ jobs:
           source "$RUNNER_TEMP/browser/bin/activate"
           python -m pip install playwright==1.55.0
           CHROME_BIN="$(command -v google-chrome)" python tests/browser.py
-      - uses: actions/upload-pages-artifact@v4
+      - name: Record source revision
+        run: echo "$GITHUB_SHA" > dist/version.txt
+      - uses: actions/upload-artifact@v4
         with:
-          path: dist
+          name: valz-web-flasher
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
 
-  deploy:
+  publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
     needs: build
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     concurrency:
-      group: github-pages
+      group: valz-publish
       cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
+    permissions:
+      contents: write
+      pages: write
     steps:
-      - name: Publish static site
-        id: publish
-        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+          path: site
+      - uses: actions/download-artifact@v5
+        with:
+          name: valz-web-flasher
+          path: dist
+      - name: Publish tested files to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          test -s dist/flasher_bg.wasm
+          test "$(cat dist/version.txt)" = "$GITHUB_SHA"
+          # Skip a slow build if a newer main revision was pushed in the meantime.
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "A newer revision is already on main."
+            exit 0
+          fi
+          rsync -a --delete --exclude='.git' --exclude='CNAME' dist/ site/
+          cd site
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Deploy VALZ Web Flasher from $GITHUB_SHA"
+            git push origin HEAD:gh-pages
+          fi
+          # A push made by GITHUB_TOKEN alone may not start the Pages build.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          url="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)"
+          echo "[VALZ Web Flasher]($url)" >> "$GITHUB_STEP_SUMMARY"
+          for attempt in {1..36}; do
+            revision="$(curl --max-time 10 -fsSL "${url%/}/version.txt?revision=$GITHUB_SHA&attempt=$attempt" || true)"
+            if [[ "$revision" == "$GITHUB_SHA" ]]; then
+              curl -fsSL "${url%/}/flasher_bg.wasm?revision=$GITHUB_SHA" | cmp - flasher_bg.wasm
+              exit 0
+            fi
+            sleep 8
+          done
+          echo "::error::Timed out waiting for the published version on Pages."
+          exit 1
