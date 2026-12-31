@@ -1,10 +1,10 @@
 [package]
 name = "valz-flasher"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.81"
 publish = false
-description = "ESP32 ROM flasher for Web Serial"
+description = "ESP32 and BW16 flasher for Web Serial"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

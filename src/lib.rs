@@ -1,4 +1,5 @@
 //! VALZ Web Flasher. The protocol and flash policy also build on native Rust.
+pub mod ameba;
 pub mod protocol;
 pub mod target;
 

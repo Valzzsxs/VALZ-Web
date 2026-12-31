@@ -105,3 +105,26 @@ fn md5_checks_the_actual_response() {
     assert!(check_md5(b"abc", digest, 0).is_ok());
     assert!(check_md5(b"abd", digest, 0).is_err());
 }
+
+#[test]
+fn ameba_addressed_xmodem_and_sector_commands() {
+    use crate::ameba::*;
+    let frame = frame(FLASH + 0x6000, 0, &[1, 2, 3]);
+    assert_eq!(frame.len(), 1032);
+    assert_eq!(&frame[..10], &[2, 0, 255, 0, 96, 0, 8, 1, 2, 3]);
+    assert!(frame[10..1031].iter().all(|b| *b == 255));
+    assert_eq!(frame[1031], 113);
+    assert_eq!(sectors(0x20, 0x12a000, 257), [32, 0, 160, 18, 1, 1]);
+    assert_eq!(word(LOADER), RAM + 0x21);
+}
+
+#[test]
+fn ameba_and_esp_images_are_not_interchangeable() {
+    let mut header = [0xff; 32];
+    header[..8].copy_from_slice(b"81958711");
+    header[12..16].copy_from_slice(&0x0c00_0020u32.to_le_bytes());
+    assert_eq!(crate::ameba::offset(&header), Ok(0x6000));
+    assert!(crate::ameba::check(0, &header).is_err());
+    assert!(crate::ameba::check(0x6000, &header).is_err());
+    assert!(check_image(Chip::S3, 0, &header).is_err());
+}

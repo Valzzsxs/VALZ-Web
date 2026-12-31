@@ -12,18 +12,31 @@ handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 rom = (root / 'tests' / 'rom.mjs').read_text().replace('export ', '')
+ameba = (root / 'tests' / 'ameba.mjs').read_text().replace('export ', '')
 
 # Inject only a virtual UART. The built UI, WASM and SerialLink are unchanged.
 mock = """(() => {
-""" + rom + """
+""" + rom + ameba + """
+const bw = window.bwTest = new Ameba(0x15);
+window.bwImage = image;
 const board = window.testRom = new Rom(targets[4], async bytes =>
   bytes.every(b=>b===255) ? await window.hashBlank(bytes.length) : await window.hashBytes([...bytes]));
 const port = {
-  getInfo() { return {usbVendorId: 0x303a, usbProductId: 0x1001}; },
+  getInfo() {
+    return window.useBW ? {usbVendorId: 0x1a86, usbProductId: 0x7523}
+                        : {usbVendorId: 0x303a, usbProductId: 0x1001};
+  },
   async open(options) {
-    board.speed = options.baudRate;
+    if (window.useBW) await bw.changeBaud(options.baudRate);
+    else board.speed = options.baudRate;
     this.readable = new ReadableStream({start(c) { port.rx = c; }});
+    if (window.useBW) for (const chunk of bw.chunks.splice(0)) port.rx.enqueue(chunk);
     this.writable = new WritableStream({async write(p) {
+      if (window.useBW) {
+        await bw.write(p);
+        for (const chunk of bw.chunks.splice(0)) port.rx.enqueue(chunk);
+        return;
+      }
       if (p[0] !== 192) { port.rx.enqueue(p); return; }
       await board.write(p);
       for (const chunk of board.chunks.splice(0)) port.rx.enqueue(chunk);
@@ -109,6 +122,50 @@ with sync_playwright() as p:
     click('#listen')
     expect(find('#connection')).to_have_text('Disconnected')
     click('#activity')
+    page.evaluate('window.useBW = true')
+    click('#bw16')
+    expect(find('#heading')).to_have_text('Connect your BW16')
+    expect(find('#count')).to_have_text('0')
+    expect(find('#erase')).to_be_hidden()
+    expect(find('#baud')).to_have_value('115200')
+    click('#guide')
+    expect(find('#bw-guide')).to_be_visible()
+    click('#help-box button')
+    click('#connect')
+    expect(find('#heading')).to_contain_text('RTL8720DN')
+    expect(find('#capacity')).to_have_text('2 MiB')
+    expect(find('#esp32')).to_be_disabled()
+    find('#picker').set_input_files(file('wrong.bin', b'ESP32' * 12))
+    expect(find('#file-error')).to_contain_text('Expected a BW16')
+    expect(find('#flash')).to_be_disabled()
+    click('#list button')
+    images = [('km0_boot_all.bin', 0), ('km4_boot_all.bin', 0x4000), ('renamed.bin', 0x6000)]
+    find('#picker').set_input_files([
+        file(name, bytes(page.evaluate('addr => [...bwImage(addr)]', addr))) for name, addr in images
+    ])
+    expect(find('#flash')).to_be_enabled()
+    assert offsets.evaluate_all('xs=>xs.map(x=>x.value)') == ['0x0', '0x4000', '0x6000']
+    assert offsets.evaluate_all('xs=>xs.every(x=>x.readOnly)')
+    for w in (320, 390, 768, 830, 1366):
+        page.set_viewport_size(dict(width=w, height=900))
+        assert page.evaluate('document.documentElement.scrollWidth') == w
+    click('#auto-reset')
+    click('#flash')
+    expect(find('#summary')).to_contain_text('0x6000')
+    click('#confirm-box button[value="cancel"]')
+    assert page.evaluate('bwTest.erased.length') == 0
+    click('#flash')
+    click('#approve')
+    expect(find('#phase')).to_have_text('Flashed and verified')
+    assert page.evaluate('bwTest.flash[0x2000]') == 0x79
+    click('#verify')
+    expect(find('#phase')).to_have_text('Verification passed')
+    click('#reset')
+    expect(find('#connection')).to_have_text('Disconnected')
+    click('#esp32')
+    expect(find('#baud')).to_have_value('460800')
+    expect(offsets.nth(2)).to_have_value('0x11000')
+    expect(find('#erase')).to_be_visible()
     assert 'Port close:' not in find('#log').inner_text()
     assert not errors, errors
     browser.close()

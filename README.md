@@ -1,12 +1,29 @@
 # VALZ Web Flasher
 
-Flashing firmware ESP32 melalui USB langsung dari browser. Rust dikompilasi ke WebAssembly untuk menjalankan protokol bootloader ROM. Halaman statis ini memproses BIN di perangkat pengguna. Proyek tidak menggunakan esptool-js, CDN, analitik, atau backend.
+Flashing firmware [ESP32](https://valzzsxs.github.io/VALZ-WebFlasher/#esp32) dan [BW16 (RTL8720DN)](https://valzzsxs.github.io/VALZ-WebFlasher/#bw16) melalui USB langsung dari browser. Rust dikompilasi ke WebAssembly untuk menjalankan kedua protokol. File BIN diproses di perangkat pengguna tanpa esptool-js, CDN, analitik, atau backend.
 
 [Alamat GitHub Pages](https://valzzsxs.github.io/VALZ-WebFlasher/) · [Build dan deployment](https://github.com/Valzzsxs/VALZ-WebFlasher/actions/workflows/pages.yml) · [Pengaturan Pages](https://github.com/Valzzsxs/VALZ-WebFlasher/settings/pages)
 
 **Status pengujian** — Seluruh keluarga chip di bawah sudah masuk pengujian simulasi. Pengujian pada perangkat fisik masih diperlukan. Gunakan papan pengembangan dengan data yang sudah dicadangkan untuk percobaan pertama.
 
-## Cara menggunakan
+## BW16 · Realtek AmebaD
+
+1. Buka [mode BW16](https://valzzsxs.github.io/VALZ-WebFlasher/#bw16) di Chrome atau Edge desktop. Hubungkan board lewat USB data atau adaptor USB–UART pada port LOG. Tutup serial monitor lain.
+2. Pilih **115200 baud** lalu **Connect device**. Pilih port board. Jika tidak otomatis masuk mode unduh, tahan **BOOT** atau **UART DOWNLOAD**, tekan dan lepas **RESET**, lalu lepas **BOOT** saat menghubungkan. Ikon roda gigi menyediakan opsi manual tanpa sinyal boot otomatis.
+3. Pastikan kapasitas 2 atau 4 MiB sesuai modul. Pilih **Add files** untuk memasukkan tiga BIN dari build yang sama. Pembaruan aplikasi saja bisa memakai `km0_km4_image2.bin` jika kedua bootloader sudah cocok. File flashloader RAM sudah disertakan.
+4. Periksa daftar sektor sebelum menekan **Flash firmware**. Biarkan **Verify after flash** aktif. Jaga sambungan USB sampai verifikasi selesai. Tekan **RESET** jika modul tidak otomatis menjalankan aplikasi.
+
+| BIN standar | Offset relatif | Alamat Realtek |
+| --- | ---: | ---: |
+| `km0_boot_all.bin` | `0x0000` | `0x08000000` |
+| `km4_boot_all.bin` | `0x4000` | `0x08004000` |
+| `km0_km4_image2.bin` | `0x6000` | `0x08006000` |
+
+Mode BW16 menentukan offset dari header, termasuk jika file diganti nama. File gabungan yang dimulai dari KM0 dan memuat kedua bootloader serta Image2 juga diterima. **BIN gabungan turut mengganti data sistem di `0x2000–0x3FFF`**. Untuk mempertahankan dua sektor itu, gunakan file terpisah. Format OTA, Image2 satu inti, layout khusus dan chip selain target ini belum didukung. Gunakan firmware tepercaya yang sesuai ukuran flash. Pemeriksaan header dan verifikasi byte tidak menjamin aplikasi bisa boot.
+
+Flasher menunggu prompt UART, memuat helper ke SRAM bila perlu, memeriksa respons loader dan membaca ID JEDEC dua kali. Pilihan board menentukan keluarga chip. ID JEDEC hanya menunjukkan jenis memori flash. Protokol XMODEM AmebaD mengirim blok 1 KiB beralamat dan memeriksa balasan tiap blok. **Verify** membaca kembali dan membandingkan semua byte file. Penghapusan BW16 hanya mencakup sektor file yang dipilih. Tombol penghapusan seluruh chip tersedia di mode ESP32. Putuskan koneksi sebelum berganti mode. Masing-masing mode menyimpan antrean file sendiri selama halaman terbuka.
+
+## ESP32
 
 1. Gunakan Chrome atau Edge desktop yang mendukung Web Serial. Buka halaman melalui HTTPS atau localhost. Sambungkan board dengan kabel USB data dan tutup aplikasi lain yang memakai port.
 2. Mulai pada **115200 baud**, klik **Connect device**, lalu pilih port board. Periksa nama chip, ID JEDEC, dan kapasitas flash yang muncul.
@@ -101,11 +118,18 @@ Job **publish** memperbarui branch situs, memeriksa apakah pemicu build Pages di
 | [src/protocol.rs](src/protocol.rs) | SLIP, checksum XOR, framing, parsing status ROM dan perbandingan MD5 |
 | [src/target.rs](src/target.rs) | Chip ID, register SPI, kapasitas JEDEC dan validasi rentang |
 | [src/engine.rs](src/engine.rs) | Sinkronisasi, baud, deteksi, penulisan per blok 1 KiB, penghapusan dan verifikasi |
+| [src/ameba.rs](src/ameba.rs) | Validasi image KM0, KM4 dan Image2 serta pembentukan paket BW16 |
+| [src/engine/bw16.rs](src/engine/bw16.rs) | Boot RAM, ID flash, XMODEM, penghapusan sektor dan verifikasi baca balik BW16 |
 | [web/serial.js](web/serial.js) | Web Serial, pembacaan dengan timeout, buka ulang port dan sinyal reset |
 | [web/app.js](web/app.js) | Pemilihan file, konfirmasi, progres, kecepatan transfer dan monitor |
 | [tests/rom.mjs](tests/rom.mjs) | Model ROM independen untuk pengujian lokal dan CI |
+| [tests/ameba.mjs](tests/ameba.mjs) | Model ROM, flashloader dan UART BW16 untuk pengujian transfer, file rusak dan port terputus |
 
-ROM menghapus rentang secara sinkron melalui `FLASH_BEGIN`. Penghapusan penuh dibagi per 256 KiB dan setiap bagian diverifikasi terhadap byte `0xFF`. Penulisan mengikuti urutan file, dengan padding `0xFF` pada blok terakhir. Verifikasi memeriksa isi file yang dibulatkan ke 4 byte. Transfer tanpa kompresi dapat lebih lambat daripada flasher yang memakai stub.
+ROM ESP32 menghapus rentang secara sinkron melalui `FLASH_BEGIN`. Penghapusan penuh dibagi per 256 KiB dan setiap bagian diverifikasi terhadap byte `0xFF`. Penulisan mengikuti urutan file, dengan padding `0xFF` pada blok terakhir. Verifikasi memeriksa isi file yang dibulatkan ke 4 byte. Transfer tanpa kompresi dapat lebih lambat daripada flasher yang memakai stub.
+
+### Sumber BW16
+
+[Flashloader RAM](vendor/imgtool_flashloader_amebad.bin) disertakan tanpa perubahan dari [Ameba-AIoT/ameba-arduino-d](https://github.com/Ameba-AIoT/ameba-arduino-d/blob/226d0b1b6f1b9642b67b3a77f35a3daa0472c85e/Arduino_package/ameba_d_tools_linux/tools/linux/image_tool/imgtool_flashloader_amebad.bin) dengan [lisensi MIT](web/Ameba-LICENSE.txt). SHA-256 `9307121385cb390dfd2da64da2c6c515f17b5a9556b3d04021487c9b9f220b55`. Biner ini tertanam di WASM dan dimuat ke RAM melalui UART. Referensi protokol tersedia di [SDK AmebaD](https://github.com/Ameba-AIoT/ameba-rtos-d/blob/main/component/soc/realtek/amebad/app/xmodem/xmodem_rom.h) dan [rtltool](https://github.com/openshwprojects/FlashTools/blob/c7ae400e0c37ef794e86a209222d76bac81d26ba/Realtek/AmebaD_FlashTool/RTL872xDx/rtltool.py).
 
 ## Pemecahan masalah
 

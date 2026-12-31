@@ -156,6 +156,9 @@ pub fn layout(offsets: &[u32], sizes: &[u32], limit: u32) -> Result<u32, String>
 }
 
 pub fn check_image(chip: Chip, addr: u32, bytes: &[u8]) -> Result<(), String> {
+    if crate::ameba::offset(bytes).is_ok() {
+        return Err("BW16 firmware selected. Switch the board to BW16.".into());
+    }
     // Only inspect plausible ESP image headers. Raw files (NVS, partitions, etc.)
     // and the contents of segments must remain byte-for-byte unchanged.
     let base = if addr == 0 && bytes.first() != Some(&0xe9) {

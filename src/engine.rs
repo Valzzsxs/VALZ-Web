@@ -1,3 +1,5 @@
+mod bw16;
+
 use crate::{protocol::*, target::*};
 use js_sys::Uint8Array;
 use wasm_bindgen::prelude::*;
