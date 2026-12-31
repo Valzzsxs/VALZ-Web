@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0b10">
-  <meta name="description" content="Flash and verify ESP32 firmware locally from your browser with Rust, WebAssembly and Web Serial.">
+  <meta name="description" content="Flash and verify ESP32 or BW16 (RTL8720DN) firmware locally with Rust, WebAssembly and Web Serial.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>VALZ Web Flasher</title>
   <link rel="icon" href="./valz.svg" type="image/svg+xml">
   <link rel="preload" href="./inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./style.css?v=0.2.0">
+  <script type="module" src="./app.js?v=0.2.0"></script>
 </head>
 <body>
   <header><div class="shell nav">
@@ -28,7 +28,13 @@
     <section class="panel hero" aria-labelledby="heading">
       <img class="circuit" src="./circuit.svg" alt="">
       <div class="intro">
-        <span id="connection" class="status"><i></i><span>Disconnected</span></span>
+        <div class="device-row">
+          <div class="targets" role="group" aria-label="Board family">
+            <button id="esp32" aria-pressed="true">ESP32</button>
+            <button id="bw16" aria-pressed="false">BW16</button>
+          </div>
+          <span id="connection" class="status"><i></i><span>Disconnected</span></span>
+        </div>
         <h1 id="heading">Connect your ESP32</h1>
         <p id="detail">Select a baud rate and connect your device via USB.</p>
         <div class="connect-row">
@@ -53,7 +59,7 @@
           <button id="browse" class="drop">
             <span class="tile"><svg><use href="#upload"/></svg></span>
             <strong>Drop .bin files here or <em>browse</em></strong>
-            <small>Single or multiple firmware files</small>
+            <small id="file-hint">Single or multiple firmware files</small>
           </button>
           <div id="queue" hidden>
             <div class="file-labels"><span>File name</span><span>Flash offset</span></div>
@@ -67,6 +73,7 @@
         <div class="row">
           <h2 id="flash-heading"><svg><use href="#sliders"/></svg>Flash settings</h2>
           <button id="erase" class="plain red" disabled><svg><use href="#erase-icon"/></svg>Erase flash</button>
+          <span id="sector-hint" title="Only sectors covered by your files will be erased" hidden>Sector erase only</span>
         </div>
         <div class="switches">
           <label>Verify after flash<input type="checkbox" role="switch" id="auto-verify" checked></label>
@@ -113,12 +120,13 @@
     </section>
     <footer>
       <span><svg><use href="#lock"/></svg>All firmware stays in your browser</span>
-      <span>Rust + WebAssembly<span class="dot">·</span>v0.1.0</span>
+      <span>Rust + WebAssembly<span class="dot">·</span>v0.2.0</span>
     </footer>
   </main>
 
   <dialog id="help-box" aria-labelledby="help-title">
     <div class="row"><h2 id="help-title">Quick guide</h2><button class="plain" data-close aria-label="Close"><svg><use href="#x"/></svg></button></div>
+    <div id="esp-guide">
     <ol>
       <li>Use a data-capable USB cable and a desktop browser with Web Serial, such as Chrome or Edge. Close other serial applications.</li>
       <li>Connect at 115200 baud first. For a board without auto-boot, use Connection settings, hold BOOT, tap RESET, then connect and release BOOT.</li>
@@ -127,6 +135,21 @@
     </ol>
     <p><b>Verify</b> compares all selected files against flash without writing. <b>Erase flash</b> clears the entire chip, including settings and partitions.</p>
     <p>Supported ROMs include ESP32, S2, S3, C3, C5, C6 and H2. Physical board validation is pending.</p>
+    </div>
+    <div id="bw-guide" hidden>
+      <ol>
+        <li>Connect a BW16 (RTL8720DN) via USB or its LOG UART. Use Chrome or Edge on desktop. Close other serial apps.</li>
+        <li>Start at 115200 baud. Click <b>Connect device</b> and select the serial port. If needed, hold BOOT or UART DOWNLOAD, tap RESET, then release BOOT while connecting.</li>
+        <li>Add the three BINs from the same build or a merged BW16 image. For an update with compatible bootloaders, add only <code>km0_km4_image2.bin</code>. The RAM flashloader is included.</li>
+      </ol>
+      <dl class="offset-guide">
+        <dt>km0_boot_all.bin</dt><dd>0x0000</dd>
+        <dt>km4_boot_all.bin</dt><dd>0x4000</dd>
+        <dt>km0_km4_image2.bin</dt><dd>0x6000</dd>
+      </dl>
+      <p>Offsets are relative to <code>0x08000000</code>. Check the sector ranges, click <b>Flash firmware</b> and keep USB connected during readback. Press RESET if your board does not restart.</p>
+      <p>Standard 2 and 4 MiB layouts only. Use a backup. Physical board validation is pending.</p>
+    </div>
     <a href="https://github.com/Valzzsxs/VALZ-WebFlasher#readme" target="_blank" rel="noopener noreferrer">Documentation in Indonesian ↗</a>
   </dialog>
   <dialog id="options-box" aria-labelledby="options-title">

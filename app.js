@@ -1,4 +1,4 @@
-import init, { Flasher, validate } from './flasher.js';
+import init, * as wasm from './flasher.js?v=0.2.0';
 import { SerialLink } from './serial.js';
 
 const $ = id => document.getElementById(id);
@@ -8,7 +8,13 @@ const hex = n => '0x' + n.toString(16).toUpperCase();
 const supported = window.isSecureContext && !!navigator.serial;
 const maxAddress = 16 * 1024 * 1024;
 let ready = false, busy = false, active = '', link, loader, device, tab = 'activity';
-let files = [], issue = '', toastTimer, transfer, removed = false;
+const boards = {
+  esp32: { files: [], baud: '115200', manual: false },
+  bw16: { files: [], baud: '115200', manual: false }
+};
+let bw = location.hash.toLowerCase() === '#bw16';
+let files = boards[bw ? 'bw16' : 'esp32'].files;
+let issue = '', toastTimer, transfer, removed = false;
 
 function size(n) {
   const i = n >= 1048576 ? 2 : n >= 1024 ? 1 : 0;
@@ -52,6 +58,14 @@ function render() {
   const monitor = active === 'monitor';
   const locked = busy || !ready || !supported;
   const invalid = locked || !connected || !files.length || !!issue;
+  for (const id of Object.keys(boards)) {
+    $(id).disabled = busy || !!active;
+    $(id).setAttribute('aria-pressed', (id === 'bw16') === bw);
+    $(id).title = active ? 'Disconnect before switching boards' : '';
+  }
+  $('esp-guide').hidden = $('erase').hidden = bw;
+  $('bw-guide').hidden = $('sector-hint').hidden = !bw;
+  text('file-hint', bw ? 'BW16 boot files, combined Image2 or merged BIN' : 'Single or multiple firmware files');
   $('connect').disabled = locked;
   $('connect').querySelector('span').textContent =
     connected || monitor ? 'Disconnect' : busy ? 'Connecting…' : 'Connect device';
@@ -62,7 +76,7 @@ function render() {
   $('reset').hidden = !connected;
   $('reset').disabled = busy;
   $('flash').disabled = $('verify').disabled = invalid;
-  $('erase').disabled = locked || !connected || device.size > maxAddress;
+  $('erase').disabled = bw || locked || !connected || device.size > maxAddress;
   $('auto-verify').disabled = $('auto-reset').disabled = busy;
   $('listen').disabled = busy || !supported;
   $('monitor-baud').disabled = busy || monitor;
@@ -70,7 +84,7 @@ function render() {
   text('listen', monitor ? 'Stop monitor' : 'Start monitor');
   text('monitor-info', monitor ? 'Listening' : 'Monitor stopped');
   for (const input of document.querySelectorAll('#list input,#list button,#browse,#add,#picker')) {
-    input.disabled = busy;
+    input.disabled = busy || !ready;
   }
   text('capacity', connected ? size(device.size) : '—');
   if (connected) {
@@ -83,11 +97,35 @@ function render() {
     text('detail', 'Monitoring your device at ' + link.baud + ' baud.');
   } else {
     status('connection', busy ? 'Connecting' : 'Disconnected', busy ? 'waiting' : '');
-    text('heading', 'Connect your ESP32');
-    text('detail', $('manual').checked ? 'Enter download mode manually, then connect via USB.' :
+    text('heading', bw ? 'Connect your BW16' : 'Connect your ESP32');
+    text('detail', bw ? 'RTL8720DN · Hold BOOT, tap RESET, then release BOOT.' :
+      $('manual').checked ? 'Enter download mode manually, then connect via USB.' :
       'Select a baud rate and connect your device via USB.');
   }
 }
+
+function switchBoard(id) {
+  if (busy || active || bw === (id === 'bw16')) return;
+  const previous = boards[bw ? 'bw16' : 'esp32'];
+  previous.baud = $('baud').value;
+  previous.manual = $('manual').checked;
+  bw = id === 'bw16';
+  files = boards[id].files;
+  $('baud').value = boards[id].baud;
+  $('manual').checked = boards[id].manual;
+  $('toast').hidden = true;
+  clearProgress();
+  displayFiles();
+  selectTab('activity');
+  history.replaceState(null, '', '#' + id);
+  log(bw ? 'BW16 selected. Realtek RAM loader included. Offsets come from BIN headers.' :
+    'ESP32 selected. Check the offsets against your build.');
+}
+for (const id of Object.keys(boards)) $(id).onclick = () => switchBoard(id);
+window.addEventListener('hashchange', () => {
+  if (busy || active) history.replaceState(null, '', bw ? '#bw16' : '#esp32');
+  else switchBoard(location.hash.toLowerCase() === '#bw16' ? 'bw16' : 'esp32');
+});
 
 function suggested(name, first) {
   const stem = name.toLowerCase().slice(0, -4);
@@ -108,10 +146,12 @@ function validateFiles() {
   const offsets = files.map(address);
   const sizes = files.map(entry => entry.file.size);
   files.forEach(({ input }, i) => input.setAttribute('aria-invalid', offsets[i] === null));
-  if (offsets.includes(null)) issue = 'Enter every offset in hex (0x1000) or decimal bytes.';
+  if (bw && files.some(f => f.error)) issue = files.find(f => f.error).error;
+  else if (bw && offsets.includes(null)) issue = 'Checking BW16 image headers…';
+  else if (offsets.includes(null)) issue = 'Enter every offset in hex (0x1000) or decimal bytes.';
   else if (sizes.some(n => n > 0xffffffff)) issue = 'File exceeds addressable flash.';
   else if (ready && files.length) {
-    try { validate(new Uint32Array(offsets), new Uint32Array(sizes), device?.size ?? maxAddress); }
+    try { wasm.validate(new Uint32Array(offsets), new Uint32Array(sizes), device?.size ?? (bw ? 4194304 : maxAddress)); }
     catch (e) { issue = errorText(e); }
   }
   text('file-error', issue);
@@ -127,7 +167,7 @@ function displayFiles() {
   files.forEach((entry, i) => {
     // Only a bootloader suggestion depends on the detected target. Removing
     // another file must never silently move an existing segment to address 0.
-    if (entry.offset === undefined || (!entry.edited && /bootloader[.]bin$/i.test(entry.file.name))) {
+    if (!bw && (entry.offset === undefined || (!entry.edited && /bootloader[.]bin$/i.test(entry.file.name)))) {
       entry.offset = suggested(entry.file.name, i === 0);
     }
     const row = document.createElement('div');
@@ -142,6 +182,8 @@ function displayFiles() {
     input.spellcheck = false;
     input.placeholder = '0x…';
     input.value = entry.offset;
+    input.readOnly = bw;
+    if (bw) input.title = 'Standard BW16 offset from image header';
     input.setAttribute('aria-label', 'Offset for ' + entry.file.name);
     input.addEventListener('input', () => {
       entry.edited = true;
@@ -164,13 +206,31 @@ function displayFiles() {
   });
   validateFiles();
 }
-function addFiles(selected) {
-  if (busy || !selected.length) return;
+async function addFiles(selected) {
+  if (busy || !ready || !selected.length) return;
   if (Array.from(selected).some(file => !/\.bin$/i.test(file.name) || !file.size)) {
     toast('Choose non-empty .bin files only.');
     return;
   }
-  files.push(...Array.from(selected, file => ({ file, edited: false })));
+  const entries = Array.from(selected, file => ({ file, edited: false }));
+  if (bw) {
+    const queue = files;
+    for (const entry of entries) entry.offset = '';
+    queue.push(...entries);
+    clearProgress();
+    displayFiles();
+    await Promise.all(entries.map(async entry => {
+      try {
+        const header = await entry.file.slice(0, 32).arrayBuffer();
+        entry.offset = hex(wasm.bw16_offset(new Uint8Array(header)));
+      } catch (e) {
+        entry.error = entry.file.name + ' — ' + errorText(e);
+      }
+    }));
+    if (queue === files) displayFiles();
+    return;
+  }
+  files.push(...entries);
   clearProgress();
   displayFiles();
   log('Added ' + selected.length + (selected.length === 1 ? ' BIN file.' : ' BIN files.') + ' Check offsets against your build.');
@@ -203,14 +263,20 @@ function progress(phase, done, total, index) {
     log(title + (index ? ' · ' + files[index - 1].file.name : '') + '…');
     Object.assign(transfer, { phase, index, time: now, bytes: done, last: 0 });
   }
-  if (phase === 'write') {
+  if (bw && phase === 'prepare') {
+    text('phase', label + ' · ' + Math.floor(100 * done / total) + '%');
+    return;
+  }
+  if (phase === 'write' || (bw && phase === 'verify')) {
     if (done < total && now - transfer.last < 90) return;
     transfer.last = now;
     const speed = (done - transfer.bytes) / Math.max(1, now - transfer.time);
     text('speed', speed.toFixed(1) + ' KB/s');
   }
   const pct = 100 * done / total;
-  const value = transfer.autoVerify ? phase === 'verify' ? 95 + pct * .05 : pct * .95 : pct;
+  const writeWeight = bw ? .5 : .95;
+  const value = !transfer.autoVerify ? pct : phase === 'verify' ?
+    100 * writeWeight + pct * (1 - writeWeight) : pct * writeWeight;
   meter(label, Math.min(99, value));
 }
 
@@ -258,27 +324,30 @@ async function connect() {
   clearProgress();
   link = new SerialLink(port, progress);
   await link.open();
-  log('Port opened at 115200 baud. Synchronizing with ROM…');
+  log(bw ? 'Waiting for BW16 at 115200 baud. Hold BOOT and tap RESET if needed.' :
+    'Port opened at 115200 baud. Synchronizing with ROM…');
   if (!$('manual').checked) {
     try { await link.boot(); }
     catch { log('Control signals unavailable. Enter download mode manually.', 'warning'); }
   }
-  loader = new Flasher(link);
-  const chip = await loader.connect(Number($('baud').value), link.jtag);
-  device = { chip, size: loader.size(), boot: loader.boot_offset(), jedec: hex(loader.jedec()) };
+  const baud = Number($('baud').value);
+  loader = bw ? new wasm.Bw16(link) : new wasm.Flasher(link);
+  const chip = bw ? await loader.connect(baud) : await loader.connect(baud, link.jtag);
+  device = { chip, size: loader.size(), boot: loader.boot_offset?.(), jedec: hex(loader.jedec()) };
   active = 'loader';
   displayFiles();
-  log(chip + ' detected · ' + size(device.size) + ' flash · ' + link.baud + ' baud', 'success');
+  log((bw ? 'AmebaD loader ready' : chip + ' detected') + ' · ' + size(device.size) + ' flash · ' + link.baud + ' baud', 'success');
   if (device.size > maxAddress) {
     log('Only the first 16 MiB can be addressed. Full erase is disabled.', 'warning');
   }
 }
 async function resetBoard() {
-  try { await loader.prepare_reset(); }
+  try { await loader.prepare_reset?.(); }
   catch (e) { log('Reset preparation: ' + errorText(e), 'warning'); }
   try {
     await link.reset();
-    log('Reset signal sent. Reconnect if the USB port changes.');
+    log(bw ? 'Reset signal sent. Press RESET if the board does not restart.' :
+      'Reset signal sent. Reconnect if the USB port changes.');
   } catch {
     log('Automatic reset unavailable. Press RESET on the board.', 'warning');
     toast('Press RESET on the board.');
@@ -288,9 +357,14 @@ function confirmOperation(mode) {
   const box = $('confirm-box');
   const erase = mode === 'erase';
   const target = device.chip + ' (' + size(device.size) + ')';
+  const merged = bw && files.some(f => address(f) === 0 && f.file.size > 0x2000);
   text('confirm-title', erase ? 'Erase all flash?' : 'Confirm firmware write');
   text('warn', erase ?
     'All firmware, partitions and user settings on ' + target + ' will be permanently erased.' :
+    bw ? target + ' · Check the sectors below. ' + (merged ?
+      'This merged BIN replaces the bootloaders and system data at 0x2000–0x3FFF. Back up your board first. ' :
+      files.some(f => address(f) < 0x6000) ? 'This changes boot code. Use files from the same build. ' :
+        'An Image2 update requires compatible bootloaders. ') + 'Keep USB connected.' :
     'Check the offsets for ' + target + ' against your build. File names only suggest offsets. These entire sectors will be erased. Keep USB connected.');
   $('summary').replaceChildren();
   if (!erase) for (const entry of files) {
@@ -304,7 +378,7 @@ function confirmOperation(mode) {
     $('summary').append(item);
   }
   text('approve', erase ? 'Erase all flash' : 'Flash firmware');
-  $('approve').classList.toggle('danger', erase);
+  $('approve').classList.toggle('danger', erase || merged);
   box.returnValue = 'cancel';
   return new Promise(resolve => {
     box.onclose = () => resolve(box.returnValue === 'confirm' && !removed);
@@ -312,7 +386,7 @@ function confirmOperation(mode) {
   });
 }
 async function operate(mode) {
-  if (!device || (mode !== 'erase' && (issue || !files.length))) return;
+  if (!device || (bw && mode === 'erase') || (mode !== 'erase' && (issue || !files.length))) return;
   if (mode !== 'verify' && !await confirmOperation(mode)) return;
   selectTab('activity');
   clearProgress();
@@ -441,7 +515,7 @@ window.addEventListener('beforeunload', e => {
 
 render();
 try {
-  await init();
+  await init({ module_or_path: new URL('./flasher_bg.wasm?v=0.2.0', import.meta.url) });
   ready = true;
   status('engine', 'WASM ready', 'good');
   log('Rust / WebAssembly engine initialized.', 'success');
