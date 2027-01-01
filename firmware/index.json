@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "name": "Bruce-cardputer-BW16.bin",
+    "description": "Bruce Firmware – Cardputer BW16 Edition\n\nCustom build Bruce Firmware untuk M5Stack Cardputer dengan integrasi modul eksternal BW16 (RTL8720DN) yang mendukung Wi-Fi Dual Band 2.4 GHz dan 5 GHz.\n\nHighlights\n• Integrated BW16 Support\n• Dual Band Wi-Fi 2.4 GHz & 5 GHz\n• External Module Control\n• UART Communication\n\nSupported Devices\n• M5Stack Cardputer\n• M5Stack Cardputer ADV\n\nRequirements\n• BW16 RTL8720DN\n• Compatible BW16 Firmware\n\nOriginal Project by Bruce Firmware\nCustom Build by VALZ",
+    "group": "",
+    "board": "esp32",
+    "size": 4575152,
+    "sha256": "ecca1fda8d1446d327dce5aad21ae218427e148019dd723b5e350b5dd7e45eec",
+    "offset": null
+  }
+]
