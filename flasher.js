@@ -190,7 +190,7 @@ export function validate(offsets, sizes, limit) {
     }
 }
 
-function __wbg_adapter_6(arg0, arg1, arg2) {
+function __wbg_adapter_4(arg0, arg1, arg2) {
     wasm.__wbindgen_export_3(arg0, arg1, addHeapObject(arg2));
 }
 
@@ -619,7 +619,7 @@ function __wbg_get_imports() {
     };
     imports.wbg.__wbindgen_cast_66889d8aaddc848b = function(arg0, arg1) {
         // Cast intrinsic for `Closure(Closure { dtor_idx: 38, function: Function { arguments: [Externref], shim_idx: 39, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-        const ret = makeMutClosure(arg0, arg1, 38, __wbg_adapter_6);
+        const ret = makeMutClosure(arg0, arg1, 38, __wbg_adapter_4);
         return addHeapObject(ret);
     };
     imports.wbg.__wbindgen_object_clone_ref = function(arg0) {
