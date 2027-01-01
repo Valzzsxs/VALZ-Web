@@ -1,5 +1,6 @@
 import init, * as wasm from './flasher.js?v=0.2.0';
 import { SerialLink } from './serial.js';
+import { createLibrary, verifiedFile } from './library.js?v=0.3.0';
 
 const $ = id => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
@@ -15,6 +16,7 @@ const boards = {
 let bw = location.hash.toLowerCase() === '#bw16';
 let files = boards[bw ? 'bw16' : 'esp32'].files;
 let issue = '', toastTimer, transfer, removed = false;
+let importing = false;
 
 function size(n) {
   const i = n >= 1048576 ? 2 : n >= 1024 ? 1 : 0;
@@ -117,15 +119,90 @@ function switchBoard(id) {
   clearProgress();
   displayFiles();
   selectTab('activity');
-  history.replaceState(null, '', '#' + id);
   log(bw ? 'BW16 selected. Realtek RAM loader included. Offsets come from BIN headers.' :
     'ESP32 selected. Check the offsets against your build.');
 }
-for (const id of Object.keys(boards)) $(id).onclick = () => switchBoard(id);
-window.addEventListener('hashchange', () => {
-  if (busy || active) history.replaceState(null, '', bw ? '#bw16' : '#esp32');
-  else switchBoard(location.hash.toLowerCase() === '#bw16' ? 'bw16' : 'esp32');
-});
+for (const id of Object.keys(boards)) $(id).onclick = () => {
+  switchBoard(id);
+  history.replaceState(null, '', '#' + id);
+};
+function route() {
+  const target = location.hash.slice(1).toLowerCase();
+  const tool = ['esp32', 'bw16', 'flasher'].includes(target);
+  if (importing || busy) {
+    history.replaceState(null, '', $('home').hidden ? (bw ? '#bw16' : '#esp32') : '#library');
+    toast('Wait until the current operation finishes.');
+    return;
+  }
+  if (tool && target !== 'flasher' && bw !== (target === 'bw16')) {
+    if (!active) switchBoard(target);
+    else {
+      history.replaceState(null, '', bw ? '#bw16' : '#esp32');
+      toast('Disconnect before switching boards.');
+    }
+  }
+  if (target === 'flasher') history.replaceState(null, '', bw ? '#bw16' : '#esp32');
+  $('home').hidden = tool;
+  $('flasher-view').hidden = $('engine').hidden = $('engine-divider').hidden = !tool;
+  $('home-link').removeAttribute('aria-current');
+  $('tool-link').removeAttribute('aria-current');
+  $(tool ? 'tool-link' : 'home-link').setAttribute('aria-current', 'page');
+  document.title = tool ? 'VALZ Web Flasher' : 'VALZ Firmware Library';
+  if (!tool) refreshLibrary();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+
+function confirmReplacement(id) {
+  const box = $('replace-queue');
+  text('replace-text', 'Replace the current ' + id.toUpperCase() +
+    ' queue with the selected firmware? This only changes the list in your browser.');
+  box.returnValue = 'cancel';
+  return new Promise(resolve => {
+    box.onclose = () => resolve(box.returnValue === 'replace');
+    box.showModal();
+  });
+}
+async function prepareLibraryFiles(list) {
+  const id = list[0].board;
+  const isBW = id === 'bw16';
+  if (busy || !ready || importing) throw Error('Wait for the flasher to be ready.');
+  if (active && (active !== 'loader' || isBW !== bw)) {
+    throw Error('Disconnect the current device in Web Flasher before loading these files.');
+  }
+  const total = list.reduce((n, entry) => n + entry.size, 0);
+  if (total > (device?.size ?? (isBW ? 4194304 : maxAddress)) || total > maxAddress) {
+    throw Error('The selected files exceed the flash capacity.');
+  }
+  importing = true;
+  try {
+    if (boards[id].files.length && !await confirmReplacement(id)) return;
+    const entries = [];
+    for (const item of list) {
+      const file = await verifiedFile(item);
+      const entry = { file, edited: item.offset != null };
+      if (isBW) {
+        entry.offset = hex(wasm.bw16_offset(new Uint8Array(await file.slice(0, 32).arrayBuffer())));
+      } else {
+        // Never assume offset zero for a catalog file with an unfamiliar name.
+        entry.offset = entry.edited ? hex(item.offset) : suggested(file.name, false);
+      }
+      entries.push(entry);
+    }
+    if (busy) throw Error('Serial operation in progress. Try again.');
+    switchBoard(id);
+    files.splice(0, files.length, ...entries);
+    clearProgress();
+    displayFiles();
+    selectTab('activity');
+    log('Library · SHA-256 checked for ' + entries.length + ' BIN file(s). Check offsets before flashing.', 'success');
+    history.pushState(null, '', '#' + id);
+  } finally {
+    importing = false;
+  }
+  route();
+}
+const refreshLibrary = createLibrary({ prepare: prepareLibraryFiles, size });
 
 function suggested(name, first) {
   const stem = name.toLowerCase().slice(0, -4);
@@ -496,7 +573,7 @@ $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(data); toast('Copied to clipboard.'); }
   catch { toast('Clipboard unavailable. Select and copy the text manually.'); }
 };
-$('guide').onclick = () => $('help-box').showModal();
+$('guide').onclick = () => $($('home').hidden ? 'help-box' : 'library-guide').showModal();
 $('options').onclick = () => $('options-box').showModal();
 $('manual').onchange = render;
 for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => button.closest('dialog').close();
@@ -514,6 +591,7 @@ window.addEventListener('beforeunload', e => {
 });
 
 render();
+route();
 try {
   await init({ module_or_path: new URL('./flasher_bg.wasm?v=0.2.0', import.meta.url) });
   ready = true;

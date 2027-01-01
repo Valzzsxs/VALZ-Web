@@ -2,6 +2,7 @@
 import functools
 import hashlib
 import http.server
+import json
 import os
 import pathlib
 import threading
@@ -67,10 +68,82 @@ with sync_playwright() as p:
     page.expose_function('hashBytes', digest)
     page.expose_function('hashBlank', lambda n: digest(b'\xff' * n))
     page.add_init_script(mock)
-    page.goto(f'http://127.0.0.1:{server.server_port}/')
     find = page.locator
     click = page.click
+    base = f'http://127.0.0.1:{server.server_port}/'
+    page.goto(base)
     expect(find('#engine')).to_have_text('WASM ready')
+    expect(find('#home')).to_be_visible()
+    expect(find('#flasher-view')).to_be_hidden()
+    expect(find('#catalog')).to_have_attribute('aria-busy', 'false')
+    expect(find('#catalog-error')).to_be_hidden()
+    click('#guide')
+    expect(find('#library-guide')).to_be_visible()
+    click('#library-guide button')
+
+    # Intercept only our test catalog. No fixture is deployed to GitHub Pages.
+    entries, bins = [], {}
+    def release(board, name, data, group='', offset=None, broken=False):
+        sha = hashlib.sha256(data).hexdigest()
+        bins[sha + '.bin'] = b'X' * len(data) if broken else data
+        entries.append(dict(name=name, group=group, board=board, sha256=sha, size=len(data), offset=offset))
+
+    release('esp32', '0x10000-Test #1.bin', b'1234', offset=65536)
+    release('esp32', 'bad.bin', b'0000', broken=True)
+    for addr in (0, 0x4000, 0x6000):
+        data = bytes(page.evaluate('addr => [...bwImage(addr)]', addr))
+        release('bw16', f'part-{addr}.bin', data, 'Board v1')
+
+    def catalog(route):
+        key = route.request.url.split('?')[0].split('/')[-1]
+        if key == 'index.json':
+            route.fulfill(content_type='application/json', body=json.dumps(entries))
+        else:
+            route.fulfill(content_type='application/octet-stream', body=bins[key])
+
+    page.route('**/firmware/**', catalog)
+    page.reload()
+    expect(find('#engine')).to_have_text('WASM ready')
+    expect(find('.firmware-row')).to_have_count(5)
+    for w in (320, 390, 680, 820, 1366):
+        page.set_viewport_size(dict(width=w, height=900))
+        assert page.evaluate('document.documentElement.scrollWidth') == w
+    click('[data-board="esp32"]')
+    expect(find('.firmware-row')).to_have_count(2)
+    with page.expect_download() as download:
+        click('.esp32 .catalog-link')
+    assert download.value.suggested_filename == '0x10000-Test #1.bin'
+    assert download.value.path().read_bytes() == b'1234'
+    click('button[aria-label="Flash · bad.bin"]')
+    expect(find('#catalog-error')).to_contain_text('SHA-256')
+    expect(find('#count')).to_have_text('0')
+    click('button[aria-label="Flash · 0x10000-Test #1.bin"]')
+    expect(find('#flasher-view')).to_be_visible()
+    expect(find('.offset')).to_have_value('0x10000')
+    expect(find('#connection')).to_have_text('Disconnected')
+    click('#home-link')
+    click('button[aria-label="Flash · 0x10000-Test #1.bin"]')
+    click('#replace-queue button[value="cancel"]')
+    expect(find('#home')).to_be_visible()
+    click('[data-board="bw16"]')
+    find('#search').fill('part-0')
+    expect(find('.firmware-row')).to_have_count(1)
+    expect(find('.release button')).to_have_count(0)
+    find('#search').fill('')
+    click('.release button')
+    expect(find('#heading')).to_have_text('Connect your BW16')
+    assert find('.offset').evaluate_all('xs=>xs.map(x=>x.value)') == ['0x0', '0x4000', '0x6000']
+    assert page.evaluate('!testRom.calls.length && !bwTest.erased.length')
+    entries.clear()
+    click('#home-link')
+    expect(find('.library-empty')).to_be_visible()
+    click('#home .launch')
+    expect(find('#heading')).to_have_text('Connect your BW16')
+    page.unroute('**/firmware/**')
+    page.reload()
+    expect(find('#engine')).to_have_text('WASM ready')
+    expect(find('#heading')).to_have_text('Connect your BW16')
+    click('#esp32')
     find('#baud').select_option('460800')
     click('#connect')
     expect(find('#heading')).to_have_text('ESP32-C5')

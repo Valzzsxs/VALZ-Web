@@ -4,26 +4,75 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0b10">
-  <meta name="description" content="Flash and verify ESP32 or BW16 (RTL8720DN) firmware locally with Rust, WebAssembly and Web Serial.">
+  <meta name="description" content="Browse and download VALZ firmware for ESP32 and BW16. Flash a BIN directly from Chrome or Edge over USB.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>VALZ Web Flasher</title>
+  <title>VALZ Firmware Library</title>
   <link rel="icon" href="./valz.svg" type="image/svg+xml">
   <link rel="preload" href="./inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=0.2.0">
-  <script type="module" src="./app.js?v=0.2.0"></script>
+  <link rel="stylesheet" href="./style.css?v=0.3.0">
+  <link rel="stylesheet" href="./library.css?v=0.3.0">
+  <script type="module" src="./app.js?v=0.3.0"></script>
 </head>
 <body>
   <header><div class="shell nav">
-    <div class="brand"><img src="./valz.svg" width="36" height="34" alt=""><b>VALZ</b><span>Web Flasher</span></div>
+    <a href="#library" class="brand" aria-label="VALZ firmware library"><img src="./valz.svg" width="36" height="34" alt=""><b>VALZ</b></a>
+    <nav class="views" aria-label="Main">
+      <a href="#library" id="home-link" aria-current="page"><svg><use href="#layers"/></svg>Firmware</a>
+      <a href="#flasher" id="tool-link"><svg><use href="#bolt"/></svg>Web Flasher</a>
+    </nav>
     <nav aria-label="Resources">
-      <span class="status" id="engine"><i></i><span>Loading WASM</span></span>
-      <span class="sep"></span>
+      <span class="status" id="engine" hidden><i></i><span>Loading WASM</span></span>
+      <span class="sep" id="engine-divider" hidden></span>
       <button id="guide" class="plain" title="Quick guide" aria-label="Quick guide"><svg><use href="#book"/></svg><span>Guide</span></button>
       <a class="plain" href="https://github.com/Valzzsxs/VALZ-WebFlasher" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository"><svg><use href="#github"/></svg><span>GitHub</span><svg class="external"><use href="#arrow"/></svg></a>
     </nav>
   </div></header>
-  <main class="shell">
-    <noscript>Enable JavaScript and WebAssembly to run this flasher.</noscript>
+  <noscript>Enable JavaScript and WebAssembly to view the catalog and flasher.</noscript>
+  <div class="home-wrap">
+  <main class="shell" id="home">
+    <section class="showcase" aria-labelledby="library-title">
+      <div class="hardware" aria-hidden="true">
+        <img src="./board.webp" width="1320" height="762" fetchpriority="high" alt="">
+      </div>
+      <div class="pitch">
+        <h1 id="library-title">Firmware <span>Library</span></h1>
+        <p>Browse VALZ firmware for ESP32 and BW16. Download a BIN file or flash your board directly over USB.</p>
+        <div class="hero-actions">
+          <a href="#flasher" class="primary launch"><svg><use href="#bolt"/></svg>Open Web Flasher<svg><use href="#right"/></svg></a>
+          <a class="repo-link" href="https://github.com/Valzzsxs/VALZ-WebFlasher/tree/main/firmware" target="_blank" rel="noopener noreferrer"><svg><use href="#folder"/></svg>Firmware folder<svg class="external"><use href="#arrow"/></svg></a>
+        </div>
+      </div>
+    </section>
+    <section class="collection" aria-labelledby="collection-title">
+      <div class="board-filters" role="group" aria-label="Filter files by board">
+        <button type="button" class="board-filter" data-board="esp32" aria-pressed="false">
+          <span class="board-symbol"><svg><use href="#chip"/></svg></span>
+          <span class="board-info"><strong>ESP32</strong><small>Espressif · ESP32, S2, S3, C3, C5, C6, H2</small></span>
+          <span class="quantity" id="esp-total">—</span><svg class="filter-icon"><use href="#chevron"/></svg>
+        </button>
+        <button type="button" class="board-filter" data-board="bw16" aria-pressed="false">
+          <span class="board-symbol"><svg><use href="#module"/></svg></span>
+          <span class="board-info"><strong>BW16</strong><small>Realtek · RTL8720DN</small></span>
+          <span class="quantity" id="bw-total">—</span><svg class="filter-icon"><use href="#chevron"/></svg>
+        </button>
+      </div>
+      <div class="collection-bar">
+        <h2 id="collection-title">Firmware files</h2>
+        <button class="plain" type="button" id="clear-filter" hidden>All boards<svg><use href="#x"/></svg></button>
+        <label class="find-file"><svg><use href="#search-icon"/></svg><input id="search" type="search" placeholder="Search firmware…" aria-label="Search firmware" autocomplete="off"></label>
+      </div>
+      <p id="catalog-error" role="alert" hidden></p>
+      <div class="catalog panel" id="catalog" aria-live="polite" aria-busy="true">
+        <div class="library-empty">Loading firmware…</div>
+      </div>
+    </section>
+    <footer>
+      <span><svg><use href="#lock"/></svg>Local files stay in your browser</span>
+      <span>VALZ<span class="dot">·</span>Rust + WebAssembly</span>
+    </footer>
+  </main>
+  </div>
+  <main class="shell" id="flasher-view" hidden>
     <div id="notice" role="alert" hidden></div>
     <section class="panel hero" aria-labelledby="heading">
       <img class="circuit" src="./circuit.svg" alt="">
@@ -120,10 +169,28 @@
     </section>
     <footer>
       <span><svg><use href="#lock"/></svg>All firmware stays in your browser</span>
-      <span>Rust + WebAssembly<span class="dot">·</span>v0.2.0</span>
+      <span>Rust + WebAssembly<span class="dot">·</span>v0.3.0</span>
     </footer>
   </main>
 
+  <dialog id="library-guide" aria-labelledby="library-guide-title">
+    <div class="row"><h2 id="library-guide-title">Using the firmware library</h2><button class="plain" data-close aria-label="Close"><svg><use href="#x"/></svg></button></div>
+    <ol>
+      <li>Pick ESP32 or BW16 to filter the list. Click the selected board again to show all files.</li>
+      <li>Download the BIN or select <b>Flash</b> to load it in Web Flasher. Use <b>Flash all</b> for a matching set of files from one build.</li>
+      <li>Connect your board over USB in Chrome or Edge on desktop. Confirm the chip, capacity and flash offsets, then choose <b>Flash firmware</b>.</li>
+    </ol>
+    <p>Already have a BIN? Open <b>Web Flasher</b> and use <b>Add files</b>. Keep your board connected until verification finishes.</p>
+    <a href="https://github.com/Valzzsxs/VALZ-WebFlasher/blob/main/firmware/README.md" target="_blank" rel="noopener noreferrer">Panduan upload firmware ↗</a>
+  </dialog>
+  <dialog id="replace-queue" aria-labelledby="replace-title">
+    <h2 id="replace-title">Replace the queued files?</h2>
+    <p id="replace-text"></p>
+    <form method="dialog" class="actions">
+      <button value="cancel" autofocus>Cancel</button>
+      <button value="replace" class="primary">Replace files</button>
+    </form>
+  </dialog>
   <dialog id="help-box" aria-labelledby="help-title">
     <div class="row"><h2 id="help-title">Quick guide</h2><button class="plain" data-close aria-label="Close"><svg><use href="#x"/></svg></button></div>
     <div id="esp-guide">
@@ -170,6 +237,12 @@
   </dialog>
   <div id="toast" role="status" hidden></div>
   <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+    <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="module" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 7h1V5h3v2h3V5h1M8.5 11h7v6h-7zM2.5 9H5m-2.5 4H5m-2.5 4H5M19 9h2.5M19 13h2.5M19 17h2.5"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="bin-file" viewBox="0 0 24 24"><path d="M4 4a2 2 0 0 1 2-2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM14 2v6h6M10 12l-2 2.5 2 2.5m4-5 2 2.5-2 2.5"/></symbol>
     <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.06c-3.06.66-3.71-1.3-3.71-1.3-.5-1.27-1.22-1.6-1.22-1.6-1-.68.08-.67.08-.67 1.1.08 1.69 1.14 1.69 1.14.98 1.68 2.58 1.2 3.21.92.1-.71.38-1.2.7-1.47-2.45-.28-5.02-1.22-5.02-5.44 0-1.21.43-2.19 1.14-2.96-.12-.27-.5-1.4.1-2.92 0 0 .93-.3 3.03 1.13a10.7 10.7 0 0 1 5.53 0c2.1-1.43 3.02-1.13 3.02-1.13.6 1.52.22 2.65.11 2.92.7.77 1.13 1.75 1.13 2.96 0 4.23-2.58 5.15-5.03 5.43.4.34.75 1 .75 2.03v3.02c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"/></symbol>
     <symbol id="book" viewBox="0 0 24 24"><path d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5H6m13 0v13"/></symbol>

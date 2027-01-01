@@ -1,10 +1,18 @@
-# VALZ Web Flasher
+# VALZ Firmware Library & Web Flasher
 
 Flashing firmware [ESP32](https://valzzsxs.github.io/VALZ-WebFlasher/#esp32) dan [BW16 (RTL8720DN)](https://valzzsxs.github.io/VALZ-WebFlasher/#bw16) melalui USB langsung dari browser. Rust dikompilasi ke WebAssembly untuk menjalankan kedua protokol. File BIN diproses di perangkat pengguna tanpa esptool-js, CDN, analitik, atau backend.
 
 [Alamat GitHub Pages](https://valzzsxs.github.io/VALZ-WebFlasher/) · [Build dan deployment](https://github.com/Valzzsxs/VALZ-WebFlasher/actions/workflows/pages.yml) · [Pengaturan Pages](https://github.com/Valzzsxs/VALZ-WebFlasher/settings/pages)
 
 **Status pengujian** — Seluruh keluarga chip di bawah sudah masuk pengujian simulasi. Pengujian pada perangkat fisik masih diperlukan. Gunakan papan pengembangan dengan data yang sudah dicadangkan untuk percobaan pertama.
+
+## Katalog dan publikasi BIN
+
+Halaman [Firmware Library](https://valzzsxs.github.io/VALZ-WebFlasher/) menampilkan semua rilis di [folder firmware](firmware/). Pilih board atau cari nama file dan versi. **Download** menyimpan BIN. **Flash** memuat file ke flasher yang sesuai. **Flash all** memuat satu set BIN dari subfolder yang sama. Sebelum masuk antrean, ukuran dan SHA-256 setiap file dicocokkan dengan katalog. Penulisan ke board tetap memerlukan konfirmasi.
+
+Untuk menerbitkan firmware, buka [upload ESP32](https://github.com/Valzzsxs/VALZ-WebFlasher/upload/main/firmware/ESP32) atau [upload BW16](https://github.com/Valzzsxs/VALZ-WebFlasher/upload/main/firmware/BW16), unggah BIN lalu commit ke `main`. GitHub Actions membangun dan menerbitkan ulang halaman. Katalog diperiksa saat dibuka, saat tab kembali aktif, dan setiap menit selama halaman katalog terlihat. Semua file dalam repositori ini bersifat publik.
+
+Baca [panduan folder dan penamaan](firmware/README.md) untuk paket multi-BIN dan penentuan offset. Untuk file lokal, pilih [Web Flasher](https://valzzsxs.github.io/VALZ-WebFlasher/#flasher) lalu **Add files**.
 
 ## BW16 · Realtek AmebaD
 
@@ -59,7 +67,7 @@ Contoh umum untuk file lain adalah `partitions.bin` di `0x8000`, `boot_app0.bin`
 
 ## Build lokal
 
-Gunakan Rust melalui rustup, Bash, Node.js 22 atau lebih baru untuk tes, dan Python 3 untuk server lokal. Perintah berikut juga bisa dijalankan dari WSL.
+Gunakan Rust melalui rustup, Bash, Node.js 22 atau lebih baru untuk tes, dan Python 3.11+ untuk katalog dan server lokal. Perintah berikut juga bisa dijalankan dari WSL.
 
 ```bash
 git clone https://github.com/Valzzsxs/VALZ-WebFlasher.git
@@ -120,6 +128,8 @@ Job **publish** memperbarui branch situs, memeriksa apakah pemicu build Pages di
 | [src/engine.rs](src/engine.rs) | Sinkronisasi, baud, deteksi, penulisan per blok 1 KiB, penghapusan dan verifikasi |
 | [src/ameba.rs](src/ameba.rs) | Validasi image KM0, KM4 dan Image2 serta pembentukan paket BW16 |
 | [src/engine/bw16.rs](src/engine/bw16.rs) | Boot RAM, ID flash, XMODEM, penghapusan sektor dan verifikasi baca balik BW16 |
+| [scripts/catalog.py](scripts/catalog.py) | Membuat indeks firmware dan menyalin BIN ke hasil build berdasarkan SHA-256 |
+| [web/library.js](web/library.js) | Pencarian, filter, pengunduhan dan pemeriksaan BIN sebelum masuk antrean |
 | [web/serial.js](web/serial.js) | Web Serial, pembacaan dengan timeout, buka ulang port dan sinyal reset |
 | [web/app.js](web/app.js) | Pemilihan file, konfirmasi, progres, kecepatan transfer dan monitor |
 | [tests/rom.mjs](tests/rom.mjs) | Model ROM independen untuk pengujian lokal dan CI |
