@@ -2,16 +2,16 @@
 import functools
 import hashlib
 import http.server
-import json
 import os
 import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
 import threading
 from playwright.sync_api import sync_playwright, expect
 
 root = pathlib.Path(__file__).resolve().parent.parent
-handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root / 'dist'))
-server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
-threading.Thread(target=server.serve_forever, daemon=True).start()
 rom = (root / 'tests' / 'rom.mjs').read_text().replace('export ', '')
 ameba = (root / 'tests' / 'ameba.mjs').read_text().replace('export ', '')
 
@@ -59,7 +59,14 @@ def digest(data):
 def file(name, data):
     return dict(name=name, mimeType='application/octet-stream', buffer=data)
 
-with sync_playwright() as p:
+with tempfile.TemporaryDirectory() as stage, sync_playwright() as p:
+    # Native downloads bypass Playwright's page routes. Serve a private copy
+    # of the built site so fixtures use actual URLs and never enter dist/.
+    work = pathlib.Path(stage)
+    site = shutil.copytree(root / 'dist', work / 'dist')
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(site))
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     browser = p.chromium.launch(executable_path=os.environ.get('CHROME_BIN'))
     page = browser.new_page(viewport={'width': 1366, 'height': 900})
     errors = []
@@ -81,27 +88,20 @@ with sync_playwright() as p:
     expect(find('#library-guide')).to_be_visible()
     click('#library-guide button')
 
-    # Intercept only our test catalog. No fixture is deployed to GitHub Pages.
-    entries, bins = [], {}
-    def release(board, name, data, group='', offset=None, broken=False):
-        sha = hashlib.sha256(data).hexdigest()
-        bins[sha + '.bin'] = b'X' * len(data) if broken else data
-        entries.append(dict(name=name, group=group, board=board, sha256=sha, size=len(data), offset=offset))
-
-    release('esp32', '0x10000-Test #1.bin', b'1234', offset=65536)
-    release('esp32', 'bad.bin', b'0000', broken=True)
+    (work / 'scripts').mkdir()
+    script = shutil.copy2(root / 'scripts' / 'catalog.py', work / 'scripts')
+    esp = work / 'firmware' / 'ESP32'
+    bw = work / 'firmware' / 'BW16' / 'Board v1'
+    esp.mkdir(parents=True)
+    bw.mkdir(parents=True)
+    (esp / '0x10000-Test #1.bin').write_bytes(b'1234')
+    (esp / 'bad.bin').write_bytes(b'0000')
     for addr in (0, 0x4000, 0x6000):
         data = bytes(page.evaluate('addr => [...bwImage(addr)]', addr))
-        release('bw16', f'part-{addr}.bin', data, 'Board v1')
-
-    def catalog(route):
-        key = route.request.url.split('?')[0].split('/')[-1]
-        if key == 'index.json':
-            route.fulfill(content_type='application/json', body=json.dumps(entries))
-        else:
-            route.fulfill(content_type='application/octet-stream', body=bins[key])
-
-    page.route('**/firmware/**', catalog)
+        (bw / f'part-{addr}.bin').write_bytes(data)
+    subprocess.run([sys.executable, script], check=True)
+    corrupted = site / 'firmware' / (hashlib.sha256(b'0000').hexdigest() + '.bin')
+    corrupted.write_bytes(b'XXXX')
     page.reload()
     expect(find('#engine')).to_have_text('WASM ready')
     expect(find('.firmware-row')).to_have_count(5)
@@ -134,12 +134,14 @@ with sync_playwright() as p:
     expect(find('#heading')).to_have_text('Connect your BW16')
     assert find('.offset').evaluate_all('xs=>xs.map(x=>x.value)') == ['0x0', '0x4000', '0x6000']
     assert page.evaluate('!testRom.calls.length && !bwTest.erased.length')
-    entries.clear()
+    shutil.rmtree(work / 'firmware')
+    subprocess.run([sys.executable, script], check=True)
     click('#home-link')
     expect(find('.library-empty')).to_be_visible()
     click('#home .launch')
+    expect(find('#flasher-view')).to_be_visible()
     expect(find('#heading')).to_have_text('Connect your BW16')
-    page.unroute('**/firmware/**')
+    assert page.url.endswith('#bw16')
     page.reload()
     expect(find('#engine')).to_have_text('WASM ready')
     expect(find('#heading')).to_have_text('Connect your BW16')
@@ -242,5 +244,6 @@ with sync_playwright() as p:
     assert 'Port close:' not in find('#log').inner_text()
     assert not errors, errors
     browser.close()
-server.shutdown()
+    server.shutdown()
+    server.server_close()
 print('Chromium UI + virtual Web Serial passed')
