@@ -9,9 +9,9 @@
   <title>VALZ Firmware Library</title>
   <link rel="icon" href="./valz.svg" type="image/svg+xml">
   <link rel="preload" href="./inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=0.3.0">
-  <link rel="stylesheet" href="./library.css?v=0.3.0">
-  <script type="module" src="./app.js?v=0.3.0"></script>
+  <link rel="stylesheet" href="./style.css?v=0.3.1">
+  <link rel="stylesheet" href="./library.css?v=0.3.1">
+  <script type="module" src="./app.js?v=0.3.1"></script>
 </head>
 <body>
   <header><div class="shell nav">
@@ -24,7 +24,7 @@
       <span class="status" id="engine" hidden><i></i><span>Loading WASM</span></span>
       <span class="sep" id="engine-divider" hidden></span>
       <button id="guide" class="plain" title="Quick guide" aria-label="Quick guide"><svg><use href="#book"/></svg><span>Guide</span></button>
-      <a class="plain" href="https://github.com/Valzzsxs/VALZ-WebFlasher" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository"><svg><use href="#github"/></svg><span>GitHub</span><svg class="external"><use href="#arrow"/></svg></a>
+      <a class="plain" href="https://github.com/Valzzsxs/VALZ-Web" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository"><svg><use href="#github"/></svg><span>GitHub</span><svg class="external"><use href="#arrow"/></svg></a>
     </nav>
   </div></header>
   <noscript>Enable JavaScript and WebAssembly to view the catalog and flasher.</noscript>
@@ -39,7 +39,7 @@
         <p>Browse VALZ firmware for ESP32 and BW16. Download a BIN file or flash your board directly over USB.</p>
         <div class="hero-actions">
           <a href="#flasher" class="primary launch"><svg><use href="#bolt"/></svg>Open Web Flasher<svg><use href="#right"/></svg></a>
-          <a class="repo-link" href="https://github.com/Valzzsxs/VALZ-WebFlasher/tree/main/firmware" target="_blank" rel="noopener noreferrer"><svg><use href="#folder"/></svg>Firmware folder<svg class="external"><use href="#arrow"/></svg></a>
+          <a class="repo-link" href="https://github.com/Valzzsxs/VALZ-Web/tree/main/firmware" target="_blank" rel="noopener noreferrer"><svg><use href="#folder"/></svg>Firmware folder<svg class="external"><use href="#arrow"/></svg></a>
         </div>
       </div>
     </section>
@@ -169,7 +169,7 @@
     </section>
     <footer>
       <span><svg><use href="#lock"/></svg>All firmware stays in your browser</span>
-      <span>Rust + WebAssembly<span class="dot">·</span>v0.3.0</span>
+      <span>Rust + WebAssembly<span class="dot">·</span>v0.3.1</span>
     </footer>
   </main>
 
@@ -181,7 +181,7 @@
       <li>Connect your board over USB in Chrome or Edge on desktop. Confirm the chip, capacity and flash offsets, then choose <b>Flash firmware</b>.</li>
     </ol>
     <p>Already have a BIN? Open <b>Web Flasher</b> and use <b>Add files</b>. Keep your board connected until verification finishes.</p>
-    <a href="https://github.com/Valzzsxs/VALZ-WebFlasher/blob/main/firmware/README.md" target="_blank" rel="noopener noreferrer">Panduan upload firmware ↗</a>
+    <a href="https://github.com/Valzzsxs/VALZ-Web/blob/main/firmware/README.md" target="_blank" rel="noopener noreferrer">Panduan upload firmware ↗</a>
   </dialog>
   <dialog id="replace-queue" aria-labelledby="replace-title">
     <h2 id="replace-title">Replace the queued files?</h2>
@@ -217,7 +217,7 @@
       <p>Offsets are relative to <code>0x08000000</code>. Check the sector ranges, click <b>Flash firmware</b> and keep USB connected during readback. Press RESET if your board does not restart.</p>
       <p>Standard 2 and 4 MiB layouts only. Use a backup. Physical board validation is pending.</p>
     </div>
-    <a href="https://github.com/Valzzsxs/VALZ-WebFlasher#readme" target="_blank" rel="noopener noreferrer">Documentation in Indonesian ↗</a>
+    <a href="https://github.com/Valzzsxs/VALZ-Web#readme" target="_blank" rel="noopener noreferrer">Documentation in Indonesian ↗</a>
   </dialog>
   <dialog id="options-box" aria-labelledby="options-title">
     <div class="row"><h2 id="options-title">Connection settings</h2><button class="plain" data-close aria-label="Close"><svg><use href="#x"/></svg></button></div>

@@ -73,6 +73,7 @@ header { position:relative;z-index:2 }
 .file-label { flex:1;min-width:0;overflow-wrap:anywhere }
 .file-label strong { font-weight:580 }
 .file-label small { display:block;color:var(--soft);font-size:12px;margin-top:3px }
+.firmware-note { white-space:pre-wrap;overflow-wrap:anywhere;color:#c8c5d9;font-size:13px;line-height:1.55;margin-top:7px }
 .library-actions { gap:10px;margin-left:auto }
 .library-actions .primary { min-width:100px }
 .catalog-link { height:33px;min-width:39px;padding:0 10px;font-size:13px;color:#cecede;border-radius:8px }
@@ -146,6 +147,8 @@ header { position:relative;z-index:2 }
   .release,.firmware-row { padding:13px 12px;gap:8px }
   .firmware-row>svg,.release>svg,.catalog-link span { display:none }
   .catalog-link { min-width:30px;padding:0 6px }
+  .firmware-row:has(.firmware-note) { flex-direction:column;align-items:stretch }
+  .firmware-note { font-size:12px }
   .library-actions { gap:5px }
   .library-actions .primary { min-width:0;padding:0 10px }
   .file-label strong { font-size:13px }

@@ -1,6 +1,6 @@
 import init, * as wasm from './flasher.js?v=0.2.0';
 import { SerialLink } from './serial.js';
-import { createLibrary, verifiedFile } from './library.js?v=0.3.0';
+import { createLibrary, verifiedFile } from './library.js?v=0.3.1';
 
 const $ = id => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
