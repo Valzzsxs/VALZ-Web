@@ -22,6 +22,7 @@ function icon(name) {
 function valid(item) {
   return item && Object.hasOwn(names, item.board) && typeof item.name === 'string' &&
     /\.bin$/i.test(item.name) && typeof item.group === 'string' &&
+    (item.description == null || typeof item.description === 'string') &&
     Number.isSafeInteger(item.size) && item.size > 0 && /^[0-9a-f]{64}$/.test(item.sha256) &&
     (item.offset == null || (Number.isInteger(item.offset) && item.offset >= 0 && item.offset <= 0xffffffff));
 }
@@ -80,10 +81,11 @@ export function createLibrary({ prepare, size }) {
     box.append(icon('folder'), label('strong', title), button);
     catalog.replaceChildren(box);
   }
-  function row(title, details, cls) {
+  function row(title, details, cls, description) {
     const line = label('div', '', cls);
     const info = label('div', '', 'file-label');
     info.append(label('strong', title), label('small', details));
+    if (description) info.append(label('p', description, 'firmware-note'));
     const actions = label('div', '', 'library-actions');
     line.append(icon(cls === 'release' ? 'folder' : 'bin-file'), info, actions);
     catalog.append(line);
@@ -110,7 +112,7 @@ export function createLibrary({ prepare, size }) {
     for (const group of groups.values()) {
       const first = group[0];
       const visible = group.filter(item =>
-        [names[item.board], item.group, item.name].join(' ').toLowerCase().includes(query));
+        [names[item.board], item.group, item.name, item.description].join(' ').toLowerCase().includes(query));
       if (!visible.length) continue;
       if (first.group) {
         const info = names[first.board] + ' · ' + count(visible.length);
@@ -123,7 +125,7 @@ export function createLibrary({ prepare, size }) {
       for (const item of visible) {
         let detail = names[item.board] + ' · ' + size(item.size);
         if (item.offset != null) detail += ' · 0x' + item.offset.toString(16).toUpperCase();
-        const actions = row(item.name, detail, 'firmware-row ' + item.board);
+        const actions = row(item.name, detail, 'firmware-row ' + item.board, item.description);
         const download = label('a', '', 'catalog-link');
         download.href = path(item);
         download.download = item.name;

@@ -95,6 +95,7 @@ with tempfile.TemporaryDirectory() as stage, sync_playwright() as p:
     esp.mkdir(parents=True)
     bw.mkdir(parents=True)
     (esp / '0x10000-Test #1.bin').write_bytes(b'1234')
+    (esp / '0x10000-Test #1.txt').write_text('OLED 128x64\n<demo>', encoding='utf-8')
     (esp / 'bad.bin').write_bytes(b'0000')
     for addr in (0, 0x4000, 0x6000):
         data = bytes(page.evaluate('addr => [...bwImage(addr)]', addr))
@@ -108,6 +109,10 @@ with tempfile.TemporaryDirectory() as stage, sync_playwright() as p:
     for w in (320, 390, 680, 820, 1366):
         page.set_viewport_size(dict(width=w, height=900))
         assert page.evaluate('document.documentElement.scrollWidth') == w
+    find('#search').fill('oled')
+    expect(find('.firmware-row')).to_have_count(1)
+    expect(find('.firmware-note')).to_have_text('OLED 128x64\n<demo>')
+    find('#search').fill('')
     click('[data-board="esp32"]')
     expect(find('.firmware-row')).to_have_count(2)
     with page.expect_download() as download:

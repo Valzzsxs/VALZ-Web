@@ -17,6 +17,14 @@ def target(parts, header):
     return 'other'
 
 
+def description(path):
+    note = path.with_suffix('.txt')
+    if note.is_symlink() or not note.is_file():
+        return ''
+    with note.open(encoding='utf-8-sig', errors='replace') as stream:
+        return stream.read(2000).strip()
+
+
 def build(source, destination):
     # Use digest paths so arbitrary filenames are never served as HTML, and
     # replacing a BIN under its original name cannot return a cached old file.
@@ -43,6 +51,7 @@ def build(source, destination):
         offset = int(prefix[1], 16) if prefix and board == 'esp32' else None
         records.append({
             'name': path.name,
+            'description': description(path),
             'group': '/'.join(parts[:-1]),
             'board': board,
             'size': path.stat().st_size,

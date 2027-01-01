@@ -1,22 +1,22 @@
 # VALZ Firmware Library & Web Flasher
 
-Flashing firmware [ESP32](https://valzzsxs.github.io/VALZ-WebFlasher/#esp32) dan [BW16 (RTL8720DN)](https://valzzsxs.github.io/VALZ-WebFlasher/#bw16) melalui USB langsung dari browser. Rust dikompilasi ke WebAssembly untuk menjalankan kedua protokol. File BIN diproses di perangkat pengguna tanpa esptool-js, CDN, analitik, atau backend.
+Flashing firmware [ESP32](https://valzzsxs.github.io/VALZ-Web/#esp32) dan [BW16 (RTL8720DN)](https://valzzsxs.github.io/VALZ-Web/#bw16) melalui USB langsung dari browser. Rust dikompilasi ke WebAssembly untuk menjalankan kedua protokol. File BIN diproses di perangkat pengguna tanpa esptool-js, CDN, analitik, atau backend.
 
-[Alamat GitHub Pages](https://valzzsxs.github.io/VALZ-WebFlasher/) · [Build dan deployment](https://github.com/Valzzsxs/VALZ-WebFlasher/actions/workflows/pages.yml) · [Pengaturan Pages](https://github.com/Valzzsxs/VALZ-WebFlasher/settings/pages)
+[Alamat GitHub Pages](https://valzzsxs.github.io/VALZ-Web/) · [Build dan deployment](https://github.com/Valzzsxs/VALZ-Web/actions/workflows/pages.yml) · [Pengaturan Pages](https://github.com/Valzzsxs/VALZ-Web/settings/pages)
 
 **Status pengujian** — Seluruh keluarga chip di bawah sudah masuk pengujian simulasi. Pengujian pada perangkat fisik masih diperlukan. Gunakan papan pengembangan dengan data yang sudah dicadangkan untuk percobaan pertama.
 
 ## Katalog dan publikasi BIN
 
-Halaman [Firmware Library](https://valzzsxs.github.io/VALZ-WebFlasher/) menampilkan semua rilis di [folder firmware](firmware/). Pilih board atau cari nama file dan versi. **Download** menyimpan BIN. **Flash** memuat file ke flasher yang sesuai. **Flash all** memuat satu set BIN dari subfolder yang sama. Sebelum masuk antrean, ukuran dan SHA-256 setiap file dicocokkan dengan katalog. Penulisan ke board tetap memerlukan konfirmasi.
+Halaman [Firmware Library](https://valzzsxs.github.io/VALZ-Web/) menampilkan semua rilis di [folder firmware](firmware/). Pilih board atau cari nama file dan versi. **Download** menyimpan BIN. **Flash** memuat file ke flasher yang sesuai. **Flash all** memuat satu set BIN dari subfolder yang sama. Sebelum masuk antrean, ukuran dan SHA-256 setiap file dicocokkan dengan katalog. Penulisan ke board tetap memerlukan konfirmasi.
 
-Untuk menerbitkan firmware, buka [upload ESP32](https://github.com/Valzzsxs/VALZ-WebFlasher/upload/main/firmware/ESP32) atau [upload BW16](https://github.com/Valzzsxs/VALZ-WebFlasher/upload/main/firmware/BW16), unggah BIN lalu commit ke `main`. GitHub Actions membangun dan menerbitkan ulang halaman. Katalog diperiksa saat dibuka, saat tab kembali aktif, dan setiap menit selama halaman katalog terlihat. Semua file dalam repositori ini bersifat publik.
+Untuk menerbitkan firmware, buka [upload ESP32](https://github.com/Valzzsxs/VALZ-Web/upload/main/firmware/ESP32) atau [upload BW16](https://github.com/Valzzsxs/VALZ-Web/upload/main/firmware/BW16), unggah BIN lalu commit ke `main`. GitHub Actions membangun dan menerbitkan ulang halaman. Katalog diperiksa saat dibuka, saat tab kembali aktif, dan setiap menit selama halaman katalog terlihat. Semua file dalam repositori ini bersifat publik.
 
-Baca [panduan folder dan penamaan](firmware/README.md) untuk paket multi-BIN dan penentuan offset. Untuk file lokal, pilih [Web Flasher](https://valzzsxs.github.io/VALZ-WebFlasher/#flasher) lalu **Add files**.
+Baca [panduan folder dan penamaan](firmware/README.md) untuk paket multi-BIN dan penentuan offset. Untuk file lokal, pilih [Web Flasher](https://valzzsxs.github.io/VALZ-Web/#flasher) lalu **Add files**.
 
 ## BW16 · Realtek AmebaD
 
-1. Buka [mode BW16](https://valzzsxs.github.io/VALZ-WebFlasher/#bw16) di Chrome atau Edge desktop. Hubungkan board lewat USB data atau adaptor USB–UART pada port LOG. Tutup serial monitor lain.
+1. Buka [mode BW16](https://valzzsxs.github.io/VALZ-Web/#bw16) di Chrome atau Edge desktop. Hubungkan board lewat USB data atau adaptor USB–UART pada port LOG. Tutup serial monitor lain.
 2. Pilih **115200 baud** lalu **Connect device**. Pilih port board. Jika tidak otomatis masuk mode unduh, tahan **BOOT** atau **UART DOWNLOAD**, tekan dan lepas **RESET**, lalu lepas **BOOT** saat menghubungkan. Ikon roda gigi menyediakan opsi manual tanpa sinyal boot otomatis.
 3. Pastikan kapasitas 2 atau 4 MiB sesuai modul. Pilih **Add files** untuk memasukkan tiga BIN dari build yang sama. Pembaruan aplikasi saja bisa memakai `km0_km4_image2.bin` jika kedua bootloader sudah cocok. File flashloader RAM sudah disertakan.
 4. Periksa daftar sektor sebelum menekan **Flash firmware**. Biarkan **Verify after flash** aktif. Jaga sambungan USB sampai verifikasi selesai. Tekan **RESET** jika modul tidak otomatis menjalankan aplikasi.
@@ -70,8 +70,8 @@ Contoh umum untuk file lain adalah `partitions.bin` di `0x8000`, `boot_app0.bin`
 Gunakan Rust melalui rustup, Bash, Node.js 22 atau lebih baru untuk tes, dan Python 3.11+ untuk katalog dan server lokal. Perintah berikut juga bisa dijalankan dari WSL.
 
 ```bash
-git clone https://github.com/Valzzsxs/VALZ-WebFlasher.git
-cd VALZ-WebFlasher
+git clone https://github.com/Valzzsxs/VALZ-Web.git
+cd VALZ-Web
 rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
 rustup override set 1.90.0
 cargo install wasm-bindgen-cli --version 0.2.104 --locked --bin wasm-bindgen
@@ -117,7 +117,7 @@ Situs ini memakai **Settings → Pages → Deploy from a branch → gh-pages →
 
 Workflow [pages.yml](.github/workflows/pages.yml) menguji Rust, mengompilasi WASM, menjalankan tes Node dan Chromium, lalu mengunggah folder `dist/` sebagai artefak **valz-web-flasher**. Push ke `main` atau **Run workflow** pada branch `main` memublikasikan artefak yang lulus tes ke `gh-pages`. Pull request hanya menjalankan build dan tes.
 
-Job **publish** memperbarui branch situs, memeriksa apakah pemicu build Pages diperlukan, lalu membandingkan [versi situs](https://valzzsxs.github.io/VALZ-WebFlasher/version.txt) serta file HTML, JavaScript dan WASM publik dengan hasil build. Workflow memakai izin bawaan GitHub Actions untuk menulis ke branch publikasi dan meminta build Pages. Tidak diperlukan token pribadi.
+Job **publish** memperbarui branch situs, memeriksa apakah pemicu build Pages diperlukan, lalu membandingkan [versi situs](https://valzzsxs.github.io/VALZ-Web/version.txt) serta file HTML, JavaScript dan WASM publik dengan hasil build. Workflow memakai izin bawaan GitHub Actions untuk menulis ke branch publikasi dan meminta build Pages. Tidak diperlukan token pribadi.
 
 ## Struktur
 

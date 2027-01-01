@@ -24,6 +24,9 @@ test('Public catalog includes only BINs, tracks replacements and removes stale f
   const filename = '0x10000-BIN <demo> #2.BIN';
   const app = join(source, 'ESP32/Board v1', filename);
   writeFileSync(app, 'version one');
+  const note = app.slice(0,-4) + '.txt';
+  writeFileSync(note, 'Layar OLED\nVersi 1');
+  symlinkSync(build, join(source, 'BW16/renamed.txt'));
   writeFileSync(join(source,'BW16/renamed.bin'), 'test');
   writeFileSync(join(source,'extra.bin'), Uint8Array.of(0xe9));
   writeFileSync(join(source,'unknown.bin'), 'unassigned');
@@ -35,6 +38,10 @@ test('Public catalog includes only BINs, tracks replacements and removes stale f
   const items = run();
   assert.equal(items.length, 4);
   const entry = items.find(x => x.name === filename);
+  assert.equal(entry.description, 'Layar OLED\nVersi 1');
+  assert.equal(items.find(x => x.name === 'renamed.bin').description, '');
+  rmSync(note);
+  assert.equal(run().find(x => x.name === filename).description, '');
   assert.equal(entry.board, 'esp32');
   assert.equal(entry.offset, 65536);
   assert.equal(entry.group, 'Board v1');
