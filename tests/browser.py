@@ -97,6 +97,8 @@ with tempfile.TemporaryDirectory() as stage, sync_playwright() as p:
     (esp / '0x10000-Test #1.bin').write_bytes(b'1234')
     (esp / '0x10000-Test #1.txt').write_text('OLED 128x64\n<demo>', encoding='utf-8')
     (esp / 'bad.bin').write_bytes(b'0000')
+    long_note = 'Display project\n\nSetup instructions\nLine three\nFinal detail'
+    (esp / 'bad.txt').write_text(long_note, encoding='utf-8')
     for addr in (0, 0x4000, 0x6000):
         data = bytes(page.evaluate('addr => [...bwImage(addr)]', addr))
         (bw / f'part-{addr}.bin').write_bytes(data)
@@ -106,10 +108,26 @@ with tempfile.TemporaryDirectory() as stage, sync_playwright() as p:
     page.reload()
     expect(find('#engine')).to_have_text('WASM ready')
     expect(find('.firmware-row')).to_have_count(5)
+    toggle = find('.note-toggle:visible')
+    note = find('.firmware-note').filter(has_text='Display project')
     for w in (320, 390, 680, 820, 1366):
         page.set_viewport_size(dict(width=w, height=900))
         assert page.evaluate('document.documentElement.scrollWidth') == w
+        expect(toggle).to_have_count(1)
+        expect(toggle).to_have_text('Read more')
+        assert note.evaluate('n => n.scrollHeight > n.clientHeight')
+        toggle.click()
+        expect(toggle).to_have_text('Show less')
+        expect(toggle).to_have_attribute('aria-expanded', 'true')
+        assert note.text_content() == long_note
+        assert note.evaluate('n => n.scrollHeight === n.clientHeight')
+        toggle.click()
+        expect(toggle).to_have_attribute('aria-expanded', 'false')
+    find('#search').fill('final detail')
+    expect(find('.firmware-row')).to_have_count(1)
+    expect(toggle).to_have_text('Read more')
     find('#search').fill('oled')
+    expect(toggle).to_have_count(0)
     expect(find('.firmware-row')).to_have_count(1)
     expect(find('.firmware-note')).to_have_text('OLED 128x64\n<demo>')
     find('#search').fill('')
