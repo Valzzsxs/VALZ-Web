@@ -86,13 +86,18 @@ jobs:
           set -euo pipefail
           test -s dist/index.html
           test -s dist/flasher_bg.wasm
+          test -s dist/firmware/index.json
           test "$(cat dist/version.txt)" = "$GITHUB_SHA"
           # Skip a slow build if a newer main revision was pushed in the meantime.
           if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
             echo "A newer revision is already on main."
             exit 0
           fi
-          rsync -a --delete --exclude='.git' --exclude='CNAME' dist/ site/
+          # Checkout and artifact extraction can share a timestamp. An updated
+          # catalog (or version.txt) can have the same length as its predecessor.
+          rsync -a --checksum --delete --exclude='.git' --exclude='CNAME' dist/ site/
+          cmp dist/version.txt site/version.txt
+          cmp dist/firmware/index.json site/firmware/index.json
           cd site
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -115,14 +120,14 @@ jobs:
             revision="$(curl --max-time 10 -fsSL "${url%/}/version.txt?revision=$GITHUB_SHA&attempt=$attempt" || true)"
             if [[ "$revision" == "$GITHUB_SHA" ]]; then
               matches=true
-              for asset in index.html app.js flasher.js flasher_bg.wasm; do
+              for asset in index.html app.js library.js library.css firmware/index.json flasher.js flasher_bg.wasm; do
                 if ! curl --max-time 12 -fsSL "${url%/}/$asset?revision=$GITHUB_SHA&attempt=$attempt" | cmp - "$asset"; then
                   matches=false
                   break
                 fi
               done
               if [[ "$matches" == true ]]; then
-                echo "Public HTML, JS and WASM match $GITHUB_SHA."
+                echo "Public HTML, JS, catalog, CSS and WASM match $GITHUB_SHA."
                 exit 0
               fi
             fi
