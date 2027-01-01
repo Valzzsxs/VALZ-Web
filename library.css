@@ -74,6 +74,11 @@ header { position:relative;z-index:2 }
 .file-label strong { font-weight:580 }
 .file-label small { display:block;color:var(--soft);font-size:12px;margin-top:3px }
 .firmware-note { white-space:pre-wrap;overflow-wrap:anywhere;color:#c8c5d9;font-size:13px;line-height:1.55;margin-top:7px }
+.firmware-note:not(.expanded) { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden }
+.note-toggle { color:var(--purple);font-size:13px;font-weight:550;gap:4px;min-height:30px;margin-top:2px }
+.note-toggle svg { width:15px;height:15px }
+.note-toggle[aria-expanded=true] svg { transform:rotate(180deg) }
+.note-toggle:hover { text-decoration:underline;text-underline-offset:3px }
 .library-actions { gap:10px;margin-left:auto }
 .library-actions .primary { min-width:100px }
 .catalog-link { height:33px;min-width:39px;padding:0 10px;font-size:13px;color:#cecede;border-radius:8px }

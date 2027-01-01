@@ -44,6 +44,38 @@ export function createLibrary({ prepare, size }) {
   const cards = document.querySelectorAll('[data-board]');
   const catalog = $('catalog');
   const search = $('search');
+  // A description can fit on desktop but wrap on a phone or after the font loads.
+  const noteSizes = new ResizeObserver(entries => {
+    for (const { target: note } of entries) {
+      if (!note.clientHeight || note.classList.contains('expanded')) continue;
+      note.nextElementSibling.hidden = note.scrollHeight <= note.clientHeight + 1;
+    }
+  });
+  function addNote(info, description) {
+    const preview = description.replace(/\n\s*\n/g, '\n');
+    const note = label('p', preview, 'firmware-note');
+    note.id = 'firmware-note-' + catalog.childElementCount;
+    const toggle = label('button', '', 'plain note-toggle');
+    toggle.type = 'button';
+    toggle.hidden = true;
+    toggle.setAttribute('aria-controls', note.id);
+    function expand(open) {
+      note.textContent = open ? description : preview;
+      note.classList.toggle('expanded', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.replaceChildren(open ? 'Show less' : 'Read more', icon('chevron'));
+    }
+    expand(false);
+    toggle.onclick = () => {
+      const open = !note.classList.contains('expanded');
+      expand(open);
+      if (!open && info.getBoundingClientRect().top < 0) {
+        info.scrollIntoView({ block: 'nearest' });
+      }
+    };
+    info.append(note, toggle);
+    noteSizes.observe(note);
+  }
   function error(message = '') {
     $('catalog-error').textContent = message;
     $('catalog-error').hidden = !message;
@@ -85,7 +117,7 @@ export function createLibrary({ prepare, size }) {
     const line = label('div', '', cls);
     const info = label('div', '', 'file-label');
     info.append(label('strong', title), label('small', details));
-    if (description) info.append(label('p', description, 'firmware-note'));
+    if (description) addNote(info, description);
     const actions = label('div', '', 'library-actions');
     line.append(icon(cls === 'release' ? 'folder' : 'bin-file'), info, actions);
     catalog.append(line);
@@ -108,6 +140,7 @@ export function createLibrary({ prepare, size }) {
     $('bw-total').textContent = count(records.filter(x => x.board === 'bw16').length);
     $('collection-title').textContent = board ? names[board] + ' firmware' : 'Firmware files';
     $('clear-filter').hidden = !board;
+    noteSizes.disconnect();
     catalog.replaceChildren();
     for (const group of groups.values()) {
       const first = group[0];
